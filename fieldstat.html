@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FieldStat</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #1a6b3a;
+    --green-dark: #0f1f0f;
+    --green-mid: #145530;
+    --green-light: #2a8a4e;
+    --green-accent: #3dbd6e;
+    --green-glow: rgba(61,189,110,0.15);
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --bg: #0d1a0d;
+    --surface: #111f11;
+    --surface2: #162416;
+    --surface3: #1e301e;
+    --border: #2a3d2a;
+    --text: #e8f5e8;
+    --text-muted: #7aab7a;
+    --text-dim: #4a6b4a;
+    --mono: 'IBM Plex Mono', monospace;
+    --heading: 'Oswald', sans-serif;
+    --body: 'Source Sans 3', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); overflow: hidden; }
+  
+  /* HEADER */
+  #header {
+    background: var(--green-dark);
+    border-bottom: 2px solid var(--green);
+    padding: 0 16px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+  }
+  .logo { font-family: var(--heading); font-size: 22px; font-weight: 700; color: var(--green-accent); letter-spacing: 3px; }
+  .logo span { color: var(--text-muted); font-weight: 400; }
+  .tabs { display: flex; gap: 4px; }
+  .tab-btn {
+    font-family: var(--heading);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .tab-btn.active { background: var(--green); color: #fff; border-color: var(--green); }
+  
+  /* MAIN LAYOUT */
+  #app { position: fixed; top: 56px; bottom: 0; left: 0; right: 0; overflow: hidden; }
+  .page { display: none; height: 100%; overflow-y: auto; }
+  .page.active { display: block; }
+  
+  /* ROSTER PAGE */
+  #roster-page { padding: 16px; }
+  .roster-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .roster-header h2 { font-family: var(--heading); font-size: 18px; font-weight: 600; letter-spacing: 2px; color: var(--text-muted); text-transform: uppercase; }
+  .btn-primary {
+    font-family: var(--heading);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    padding: 8px 16px;
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.2s;
+  }
+  .btn-primary:hover { background: var(--green-light); }
+  
+  .player-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  @media(max-width:400px) { .player-grid { grid-template-columns: repeat(2, 1fr); } }
+  
+  .player-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    position: relative;
+  }
+  .player-card:hover { border-color: var(--green); background: var(--surface2); }
+  .player-card:active { transform: scale(0.97); }
+  .card-num { position: absolute; top: 8px; left: 10px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .card-avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--green-dark);
+    border: 2px solid var(--green);
+    margin: 0 auto 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--heading);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--green-accent);
+    overflow: hidden;
+  }
+  .card-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .card-name { font-family: var(--heading); font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 8px; line-height: 1.2; }
+  .card-stats { display: flex; justify-content: space-around; gap: 4px; }
+  .card-stat { text-align: center; }
+  .card-stat-val { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--green-accent); display: block; }
+  .card-stat-lbl { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* DETAIL PAGE */
+  #detail-page { padding: 16px; }
+  .detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .btn-back {
+    font-family: var(--heading); font-size: 13px; font-weight: 600;
+    letter-spacing: 1px; padding: 7px 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 4px; cursor: pointer;
+    text-transform: uppercase; transition: all 0.2s;
+  }
+  .btn-back:hover { border-color: var(--green); color: var(--text); }
+  .btn-danger {
+    font-family: var(--heading); font-size: 13px; font-weight: 600;
+    letter-spacing: 1px; padding: 7px 12px;
+    background: transparent; border: 1px solid var(--red);
+    color: var(--red); border-radius: 4px; cursor: pointer;
+    text-transform: uppercase; transition: all 0.2s; margin-left: auto;
+  }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+  
+  .detail-profile { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; gap: 12px; }
+  .detail-avatar {
+    width: 90px; height: 90px; border-radius: 50%;
+    background: var(--green-dark); border: 3px solid var(--green);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--heading); font-size: 28px; font-weight: 700; color: var(--green-accent);
+    cursor: pointer; overflow: hidden; position: relative;
+  }
+  .detail-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .detail-avatar:hover::after {
+    content: '📷'; position: absolute; inset: 0;
+    background: rgba(0,0,0,0.6); display: flex;
+    align-items: center; justify-content: center;
+    border-radius: 50%; font-size: 24px;
+  }
+  .detail-name { font-family: var(--heading); font-size: 22px; font-weight: 700; text-align: center; }
+  .detail-num { font-family: var(--mono); font-size: 14px; color: var(--text-muted); }
+  .upload-btn {
+    font-family: var(--body); font-size: 12px; padding: 5px 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 20px; cursor: pointer;
+  }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .section-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .section-title { font-family: var(--heading); font-size: 14px; font-weight: 600; letter-spacing: 2px; color: var(--text-muted); text-transform: uppercase; }
+  .btn-edit {
+    font-family: var(--mono); font-size: 11px; padding: 4px 10px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 4px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-edit:hover { border-color: var(--green); color: var(--green-accent); }
+  
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat-box { background: var(--surface2); border-radius: 6px; padding: 10px; text-align: center; }
+  .stat-val { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--green-accent); display: block; }
+  .stat-lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; display: block; }
+  
+  .stat-row-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .stat-row-item:last-child { border-bottom: none; }
+  .stat-row-lbl { font-size: 13px; color: var(--text-muted); }
+  .stat-row-val { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
+  
+  .badge { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 3px; letter-spacing: 1px; margin-left: 6px; }
+  .badge-green { background: rgba(61,189,110,0.2); color: var(--green-accent); border: 1px solid rgba(61,189,110,0.4); }
+  .badge-red { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+  .badge-amber { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+  .badge-blue { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4); }
+
+  .arm-readings { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .arm-chip { font-family: var(--mono); font-size: 11px; background: var(--surface3); border: 1px solid var(--border); padding: 3px 8px; border-radius: 4px; color: var(--text-muted); }
+  
+  .notes-area { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: var(--body); font-size: 14px; padding: 10px; resize: vertical; min-height: 80px; margin-top: 8px; }
+  .notes-area:focus { outline: none; border-color: var(--green); }
+  .btn-save { font-family: var(--heading); font-size: 12px; font-weight: 600; letter-spacing: 1px; padding: 7px 16px; background: var(--green); color: #fff; border: none; border-radius: 4px; cursor: pointer; margin-top: 8px; text-transform: uppercase; }
+
+  /* SCRIMMAGE PAGE */
+  #scrimmage-page { display: none; height: 100%; }
+  #scrimmage-page.active { display: flex; }
+  
+  .scrim-left {
+    width: 180px; min-width: 140px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  @media(max-width: 600px) { .scrim-left { width: 120px; min-width: 100px; } }
+  
+  .scrim-left-title { font-family: var(--heading); font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; padding: 12px 10px 8px; border-bottom: 1px solid var(--border); }
+  
+  .player-list-item {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .player-list-item:hover { background: var(--surface2); }
+  .player-list-item.active { background: var(--green-dark); border-left: 3px solid var(--green-accent); }
+  .pli-num { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+  .pli-name { font-family: var(--heading); font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.2; }
+  .pli-ab { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+  
+  .scrim-right { flex: 1; overflow-y: auto; padding: 14px; }
+  .scrim-no-player { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-dim); font-family: var(--heading); font-size: 16px; letter-spacing: 2px; text-transform: uppercase; }
+  
+  .batter-header { font-family: var(--heading); font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+  .batter-header span { color: var(--text-muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  
+  .count-display { display: flex; gap: 10px; margin-bottom: 14px; }
+  .count-box { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; text-align: center; padding: 10px 6px; }
+  .count-val { font-family: var(--mono); font-size: 28px; font-weight: 600; color: var(--green-accent); display: block; }
+  .count-lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+  
+  .pitch-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .pitch-btn {
+    font-family: var(--heading); font-size: 13px; font-weight: 600; letter-spacing: 0.5px;
+    padding: 10px 6px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); cursor: pointer;
+    transition: all 0.15s; text-align: center;
+  }
+  .pitch-btn:hover { border-color: var(--green); background: var(--surface3); }
+  .pitch-btn:active { transform: scale(0.96); }
+  .pitch-btn.pb-ball { border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+  .pitch-btn.pb-called { border-color: rgba(239,68,68,0.3); color: #f87171; }
+  .pitch-btn.pb-swing { border-color: rgba(239,68,68,0.5); color: #f87171; }
+  .pitch-btn.pb-foul { border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+  .pitch-btn.pb-hbp { border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+  .pitch-btn.pb-walk { border-color: rgba(61,189,110,0.4); color: var(--green-accent); }
+  
+  .bip-section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .bip-title { font-family: var(--heading); font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 10px; }
+  .bip-btns { display: flex; gap: 8px; margin-bottom: 12px; }
+  .bip-btn {
+    flex: 1; font-family: var(--heading); font-size: 14px; font-weight: 700; letter-spacing: 1px;
+    padding: 10px; border-radius: 6px; border: 2px solid var(--border);
+    background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.2s;
+  }
+  .bip-btn.selected-out { background: rgba(245,158,11,0.15); border-color: var(--amber); color: var(--amber); }
+  .bip-btn.selected-hit { background: rgba(61,189,110,0.15); border-color: var(--green-accent); color: var(--green-accent); }
+  .bip-btn.selected-err { background: rgba(239,68,68,0.15); border-color: var(--red); color: #f87171; }
+  
+  .field-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .field-btn {
+    font-family: var(--body); font-size: 11px; padding: 8px 4px;
+    border-radius: 5px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text-muted); cursor: pointer;
+    text-align: center; transition: all 0.15s;
+  }
+  .field-btn:hover { border-color: var(--green); }
+  .field-btn.selected { background: rgba(61,189,110,0.15); border-color: var(--green-accent); color: var(--green-accent); }
+  
+  .fielder-select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--body); font-size: 13px;
+    padding: 8px 10px; border-radius: 6px; margin-bottom: 10px;
+    appearance: none;
+  }
+  .fielder-select:focus { outline: none; border-color: var(--green); }
+  
+  .toggle-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .toggle-group { flex: 1; }
+  .toggle-lbl { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; display: block; }
+  .toggle-btns { display: flex; gap: 4px; }
+  .toggle-btn {
+    flex: 1; font-family: var(--mono); font-size: 12px; font-weight: 600;
+    padding: 7px; border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-muted); cursor: pointer; transition: all 0.15s;
+  }
+  .toggle-btn.yes-active { background: rgba(61,189,110,0.15); border-color: var(--green-accent); color: var(--green-accent); }
+  .toggle-btn.no-active { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.4); color: #f87171; }
+  
+  .btn-complete {
+    width: 100%; font-family: var(--heading); font-size: 15px; font-weight: 700;
+    letter-spacing: 2px; padding: 14px; background: var(--green);
+    color: #fff; border: none; border-radius: 8px; cursor: pointer;
+    text-transform: uppercase; transition: background 0.2s; margin-bottom: 8px;
+  }
+  .btn-complete:hover { background: var(--green-light); }
+  .btn-complete:disabled { background: var(--surface3); color: var(--text-dim); cursor: not-allowed; }
+  
+  .btn-undo {
+    width: 100%; font-family: var(--heading); font-size: 12px; font-weight: 600;
+    letter-spacing: 1.5px; padding: 9px; background: transparent;
+    color: var(--text-muted); border: 1px solid var(--border);
+    border-radius: 6px; cursor: pointer; text-transform: uppercase;
+    transition: all 0.2s; margin-bottom: 14px;
+  }
+  .btn-undo:hover { border-color: var(--amber); color: var(--amber); }
+  
+  .ab-log-title { font-family: var(--heading); font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; }
+  .ab-log { display: flex; flex-direction: column; gap: 5px; }
+  .ab-log-item { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+  .ab-log-name { font-family: var(--heading); font-size: 12px; font-weight: 600; flex: 1; color: var(--text); }
+  .ab-log-detail { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+
+  /* MODALS */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.8); align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--green);
+    border-radius: 10px;
+    padding: 20px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .modal-title { font-family: var(--heading); font-size: 16px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 16px; color: var(--green-accent); }
+  .form-group { margin-bottom: 12px; }
+  .form-label { display: block; font-size: 11px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 5px; }
+  .form-input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 14px;
+    padding: 9px 12px; border-radius: 6px; transition: border-color 0.2s;
+  }
+  .form-input:focus { outline: none; border-color: var(--green); }
+  .modal-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .btn-cancel {
+    flex: 1; font-family: var(--heading); font-size: 13px; font-weight: 600;
+    letter-spacing: 1px; padding: 10px; background: transparent;
+    border: 1px solid var(--border); color: var(--text-muted); border-radius: 6px;
+    cursor: pointer; text-transform: uppercase; transition: all 0.2s;
+  }
+  .btn-cancel:hover { border-color: var(--text-muted); }
+  .btn-submit {
+    flex: 1; font-family: var(--heading); font-size: 13px; font-weight: 600;
+    letter-spacing: 1px; padding: 10px; background: var(--green);
+    border: none; color: #fff; border-radius: 6px;
+    cursor: pointer; text-transform: uppercase; transition: background 0.2s;
+  }
+  .btn-submit:hover { background: var(--green-light); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--green); color: #fff; font-family: var(--heading); font-size: 13px;
+    font-weight: 600; letter-spacing: 1.5px; padding: 10px 20px; border-radius: 6px;
+    z-index: 999; transition: transform 0.3s; pointer-events: none; text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.err { background: var(--red); }
+
+  /* SCROLLBARS */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  
+  .section-divider { height: 1px; background: var(--border); margin: 10px 0; }
+  
+  /* Confirm modal */
+  .confirm-text { font-size: 15px; color: var(--text); margin-bottom: 16px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="logo">FIELD<span>STAT</span></div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('roster')">Roster</button>
+    <button class="tab-btn" onclick="switchTab('scrimmage')">Scrimmage</button>
+  </div>
+</div>
+
+<div id="app">
+  <!-- ROSTER PAGE -->
+  <div id="roster-page" class="page active">
+    <div class="roster-header">
+      <h2>Players</h2>
+      <button class="btn-primary" onclick="openAddPlayerModal()">+ Add Player</button>
+    </div>
+    <div class="player-grid" id="player-grid"></div>
+  </div>
+
+  <!-- DETAIL PAGE -->
+  <div id="detail-page" class="page">
+    <div class="detail-header">
+      <button class="btn-back" onclick="showRoster()">← Back</button>
+      <button class="btn-danger" onclick="confirmDeletePlayer()">Delete</button>
+    </div>
+    <div id="detail-content"></div>
+  </div>
+
+  <!-- SCRIMMAGE PAGE -->
+  <div id="scrimmage-page" class="page">
+    <div class="scrim-left" id="scrim-player-list">
+      <div class="scrim-left-title">Batters</div>
+    </div>
+    <div class="scrim-right" id="scrim-right">
+      <div class="scrim-no-player">Select a batter</div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD PLAYER MODAL -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-title">Add Player</div>
+    <div class="form-group">
+      <label class="form-label">Jersey #</label>
+      <input class="form-input" id="inp-num" type="number" placeholder="e.g. 12">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">First Name</label>
+        <input class="form-input" id="inp-first" type="text">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Last Name</label>
+        <input class="form-input" id="inp-last" type="text">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">90ft Avg (sec)</label>
+        <input class="form-input" id="inp-run-avg" type="number" step="0.01" placeholder="4.20">
+      </div>
+      <div class="form-group">
+        <label class="form-label">90ft Best (sec)</label>
+        <input class="form-input" id="inp-run-best" type="number" step="0.01" placeholder="3.90">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Arm Readings (mph, comma-separated)</label>
+      <input class="form-input" id="inp-arm" type="text" placeholder="65, 67, 63">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('modal-add')">Cancel</button>
+      <button class="btn-submit" onclick="addPlayer()">Add Player</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT HITTING MODAL -->
+<div class="modal-overlay" id="modal-hitting">
+  <div class="modal">
+    <div class="modal-title">Edit Hitting Stats</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Hits</label><input class="form-input" id="eh-hits" type="number"></div>
+      <div class="form-group"><label class="form-label">At-Bats</label><input class="form-input" id="eh-ab" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Walks</label><input class="form-input" id="eh-bb" type="number"></div>
+      <div class="form-group"><label class="form-label">HBP</label><input class="form-input" id="eh-hbp" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Sac Flies</label><input class="form-input" id="eh-sf" type="number"></div>
+      <div class="form-group"><label class="form-label">Hard Hits</label><input class="form-input" id="eh-hh" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Total BIP</label><input class="form-input" id="eh-bip" type="number"></div>
+      <div class="form-group"><label class="form-label">Strikeouts</label><input class="form-input" id="eh-k" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Swinging K</label><input class="form-input" id="eh-ks" type="number"></div>
+      <div class="form-group"><label class="form-label">Called K</label><input class="form-input" id="eh-kc" type="number"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Good ABs</label><input class="form-input" id="eh-gab" type="number"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('modal-hitting')">Cancel</button>
+      <button class="btn-submit" onclick="saveHitting()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT SPEED MODAL -->
+<div class="modal-overlay" id="modal-speed">
+  <div class="modal">
+    <div class="modal-title">Edit Speed & Arm</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">90ft Avg (sec)</label><input class="form-input" id="es-ravg" type="number" step="0.01"></div>
+      <div class="form-group"><label class="form-label">90ft Best (sec)</label><input class="form-input" id="es-rbest" type="number" step="0.01"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Arm Avg (mph)</label><input class="form-input" id="es-aavg" type="number" step="0.1"></div>
+      <div class="form-group"><label class="form-label">Arm Max (mph)</label><input class="form-input" id="es-amax" type="number" step="0.1"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Arm Readings (comma-separated)</label>
+      <input class="form-input" id="es-readings" type="text">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('modal-speed')">Cancel</button>
+      <button class="btn-submit" onclick="saveSpeed()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT DEFENSE MODAL -->
+<div class="modal-overlay" id="modal-defense">
+  <div class="modal">
+    <div class="modal-title">Edit Defense</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Routine Plays</label><input class="form-input" id="ed-routine" type="number"></div>
+      <div class="form-group"><label class="form-label">Errors</label><input class="form-input" id="ed-errors" type="number"></div>
+    </div>
+    <div class="form-group"><label class="form-label">Total Plays</label><input class="form-input" id="ed-total" type="number"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('modal-defense')">Cancel</button>
+      <button class="btn-submit" onclick="saveDefense()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE MODAL -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal">
+    <div class="modal-title">Confirm Delete</div>
+    <p class="confirm-text" id="confirm-text">Are you sure you want to delete this player? This cannot be undone.</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('modal-confirm')">Cancel</button>
+      <button class="btn-submit" style="background:var(--red)" onclick="deletePlayer()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="photo-input" accept="image/*" style="display:none">
+
+<script>
+// ===================== DATA =====================
+const INITIAL_PLAYERS = [
+  {num:1,first:'Aviv',last:'Tamir',arm:[61,59,59,57,58]},
+  {num:2,first:'Asher',last:'Friedman',arm:[53,52,53,49]},
+  {num:3,first:'Benjamin',last:'Morgenstern',arm:[63,64,58,65,59,59],runAvg:4.17,runBest:4.1},
+  {num:4,first:'Caleb',last:'Cohen',arm:[64,67,60,64],runAvg:4.2,runBest:4.09},
+  {num:5,first:'Dvir',last:'Peer'},
+  {num:6,first:'Eitan',last:'Flemevicious'},
+  {num:7,first:'Eitan',last:'Mandel',runAvg:5.22,runBest:5.22},
+  {num:8,first:'Eitan',last:'Weiss',runAvg:4.6,runBest:4.44},
+  {num:9,first:'Fin',last:'East',arm:[64,62,63,62,63]},
+  {num:10,first:'Iddo',last:'Endlberg',runAvg:4.3,runBest:4.3},
+  {num:11,first:'Ilana',last:'Isakow'},
+  {num:12,first:'Itiel',last:'Holtz',arm:[57,63,62,62,60,57],runAvg:4.6,runBest:4.3},
+  {num:13,first:'Jonathan',last:'Mikel'},
+  {num:14,first:'Jonathan',last:'Shmulie Friedman',runAvg:4.37,runBest:4.3},
+  {num:15,first:'Judah',last:'Eisenberg',arm:[57,61,62,63]},
+  {num:16,first:'Lior',last:'Margulis'},
+  {num:17,first:'Lior',last:'Sachs',runAvg:4.36,runBest:4.2},
+  {num:18,first:'Lior',last:'Freedman',arm:[52,56,55],runAvg:5.33,runBest:5.33},
+  {num:19,first:'Nathan',last:'Eisenberg'},
+  {num:20,first:'Michael',last:'David'},
+  {num:21,first:'Moshe',last:'Carmen',arm:[67,64,69,69,70],runAvg:4.34,runBest:4.33},
+  {num:22,first:'Roei',last:'Malka',arm:[57,59,63,63,63],runAvg:4.79,runBest:4.5},
+  {num:23,first:'Ryland',last:'Torintino',runAvg:3.95,runBest:3.5},
+  {num:24,first:'Ryan',last:'',runAvg:5.0,runBest:4.63},
+  {num:25,first:'Shay',last:'Kessler'},
+  {num:26,first:'Yair',last:'Tako',arm:[77,79,72,78,80]},
+];
+
+function armAvg(arr) { return arr&&arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null; }
+function armMax(arr) { return arr&&arr.length ? Math.max(...arr) : null; }
+
+function makePlayer(p) {
+  const arm = p.arm||[];
+  const aavg = armAvg(arm);
+  const amax = armMax(arm);
+  return {
+    id: p.id || ('p_'+Date.now()+'_'+Math.random().toString(36).slice(2)),
+    num: p.num, first: p.first, last: p.last,
+    photo: p.photo||null,
+    runAvg: p.runAvg||null, runBest: p.runBest||null,
+    armReadings: arm, armAvg: aavg, armMax: amax,
+    hits:0, ab:0, walks:0, hbp:0, sf:0, hardHits:0, totalBIP:0,
+    ks:0, kSwing:0, kCalled:0, gab:0,
+    routinePlays:0, errors:0, totalPlays:0,
+    notes:'',
+  };
+}
+
+function loadData() {
+  try {
+    const d = localStorage.getItem('fieldstat_v2');
+    if (d) return JSON.parse(d);
+  } catch(e){}
+  const players = INITIAL_PLAYERS.map(makePlayer);
+  return { players, abLog:[] };
+}
+
+function saveData() { localStorage.setItem('fieldstat_v2', JSON.stringify(state)); }
+
+let state = loadData();
+
+function calcAVG(p) {
+  if (!p.ab) return '.000';
+  return ('.'+(Math.round(p.hits/p.ab*1000)).toString().padStart(3,'0')).replace(/^\.(\d{3})$/, (_, d) => '.'+d);
+}
+function calcOBP(p) {
+  const num = (p.hits||0)+(p.walks||0)+(p.hbp||0);
+  const den = (p.ab||0)+(p.walks||0)+(p.hbp||0)+(p.sf||0);
+  if (!den) return '.000';
+  const v = num/den;
+  return '.'+Math.round(v*1000).toString().padStart(3,'0');
+}
+function calcHH(p) {
+  if (!p.totalBIP) return '0%';
+  return Math.round(p.hardHits/p.totalBIP*100)+'%';
+}
+
+// ===================== TABS =====================
+let currentTab = 'roster';
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+    b.classList.toggle('active', ['roster','scrimmage'][i]===tab);
+  });
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  if (tab==='roster') { document.getElementById('roster-page').classList.add('active'); renderRoster(); }
+  else if (tab==='scrimmage') { document.getElementById('scrimmage-page').classList.add('active'); renderScrimLeft(); }
+}
+
+// ===================== ROSTER =====================
+function showRoster() {
+  document.getElementById('detail-page').classList.remove('active');
+  document.getElementById('roster-page').classList.add('active');
+  renderRoster();
+}
+
+function renderRoster() {
+  const grid = document.getElementById('player-grid');
+  const sorted = [...state.players].sort((a,b)=>a.num-b.num);
+  grid.innerHTML = sorted.map(p=>`
+    <div class="player-card" onclick="showDetail('${p.id}')">
+      <div class="card-num">#${p.num}</div>
+      <div class="card-avatar">${p.photo?`<img src="${p.photo}">`:(p.first[0]||'')+(p.last?p.last[0]:'')}</div>
+      <div class="card-name">${p.first} ${p.last}</div>
+      <div class="card-stats">
+        <div class="card-stat"><span class="card-stat-val">${calcAVG(p)}</span><span class="card-stat-lbl">AVG</span></div>
+        <div class="card-stat"><span class="card-stat-val">${calcOBP(p)}</span><span class="card-stat-lbl">OBP</span></div>
+        <div class="card-stat"><span class="card-stat-val">${calcHH(p)}</span><span class="card-stat-lbl">HH%</span></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ===================== DETAIL =====================
+let currentDetailId = null;
+
+function showDetail(id) {
+  currentDetailId = id;
+  document.getElementById('roster-page').classList.remove('active');
+  document.getElementById('detail-page').classList.add('active');
+  renderDetail(id);
+}
+
+function renderDetail(id) {
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  const aavg = p.armAvg ? p.armAvg.toFixed(1) : '—';
+  const amax = p.armMax ? p.armMax.toFixed(0) : '—';
+  const runFast = p.runAvg && p.runAvg < 4.4;
+  const armStrong = p.armAvg && p.armAvg >= 65;
+  const html = `
+    <div class="detail-profile">
+      <div class="detail-avatar" onclick="triggerPhotoUpload('${id}')">
+        ${p.photo?`<img src="${p.photo}">`:(p.first[0]||'')+(p.last?p.last[0]:'')}
+      </div>
+      <div>
+        <div class="detail-name">${p.first} ${p.last}</div>
+        <div class="detail-num" style="text-align:center">#${p.num}</div>
+      </div>
+      <button class="upload-btn" onclick="triggerPhotoUpload('${id}')">📷 Upload Photo</button>
+    </div>
+
+    <!-- HITTING -->
+    <div class="section-card">
+      <div class="section-title-row">
+        <div class="section-title">⚾ Hitting</div>
+        <button class="btn-edit" onclick="openHittingModal('${id}')">Edit</button>
+      </div>
+      <div class="stats-row" style="margin-bottom:12px">
+        <div class="stat-box"><span class="stat-val">${calcAVG(p)}</span><span class="stat-lbl">AVG</span></div>
+        <div class="stat-box"><span class="stat-val">${calcOBP(p)}</span><span class="stat-lbl">OBP</span></div>
+        <div class="stat-box"><span class="stat-val">${calcHH(p)}</span><span class="stat-lbl">HH%</span></div>
+      </div>
+      <div class="stat-row-item"><span class="stat-row-lbl">Hard Hit / BIP</span><span class="stat-row-val">${p.hardHits}/${p.totalBIP}</span></div>
+      <div class="stat-row-item">
+        <span class="stat-row-lbl">Strikeouts / AB</span>
+        <span class="stat-row-val">${p.ks}/${p.ab}
+          <span class="badge badge-amber">K🌀 ${p.kSwing}</span>
+          <span class="badge badge-red">K👀 ${p.kCalled}</span>
+        </span>
+      </div>
+      <div class="stat-row-item"><span class="stat-row-lbl">Good ABs / AB</span><span class="stat-row-val">${p.gab}/${p.ab}</span></div>
+      <div class="stat-row-item"><span class="stat-row-lbl">Walks / HBP</span><span class="stat-row-val">${p.walks} / ${p.hbp}</span></div>
+    </div>
+
+    <!-- SPEED & ARM -->
+    <div class="section-card">
+      <div class="section-title-row">
+        <div class="section-title">🏃 Speed & Arm</div>
+        <button class="btn-edit" onclick="openSpeedModal('${id}')">Edit</button>
+      </div>
+      <div class="stat-row-item">
+        <span class="stat-row-lbl">90ft Avg</span>
+        <span class="stat-row-val">${p.runAvg||'—'} sec
+          ${p.runAvg?`<span class="badge ${runFast?'badge-green':'badge-red'}">${runFast?'FAST':'AVG'}</span>`:''}
+        </span>
+      </div>
+      <div class="stat-row-item"><span class="stat-row-lbl">90ft Best</span><span class="stat-row-val">${p.runBest||'—'} sec</span></div>
+      <div class="stat-row-item">
+        <span class="stat-row-lbl">Arm Avg</span>
+        <span class="stat-row-val">${aavg} mph
+          ${p.armAvg?`<span class="badge ${armStrong?'badge-green':'badge-red'}">${armStrong?'STRONG':'DEV'}</span>`:''}
+        </span>
+      </div>
+      <div class="stat-row-item"><span class="stat-row-lbl">Arm Max</span><span class="stat-row-val">${amax} mph</span></div>
+      ${p.armReadings&&p.armReadings.length?`
+      <div style="margin-top:8px"><div class="stat-row-lbl" style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Individual Readings</div>
+      <div class="arm-readings">${p.armReadings.map(r=>`<div class="arm-chip">${r} mph</div>`).join('')}</div></div>`:''}
+    </div>
+
+    <!-- DEFENSE -->
+    <div class="section-card">
+      <div class="section-title-row">
+        <div class="section-title">🧤 Defense</div>
+        <button class="btn-edit" onclick="openDefenseModal('${id}')">Edit</button>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><span class="stat-val">${p.routinePlays}</span><span class="stat-lbl">Routine</span></div>
+        <div class="stat-box"><span class="stat-val">${p.errors}/${p.totalPlays}</span><span class="stat-lbl">E/Total</span></div>
+        <div class="stat-box"><span class="stat-val">${p.totalPlays}</span><span class="stat-lbl">Total</span></div>
+      </div>
+    </div>
+
+    <!-- NOTES -->
+    <div class="section-card">
+      <div class="section-title">📋 Coaching Notes</div>
+      <textarea class="notes-area" id="notes-area" placeholder="Add coaching notes...">${p.notes||''}</textarea>
+      <button class="btn-save" onclick="saveNotes('${id}')">Save Notes</button>
+    </div>
+  `;
+  document.getElementById('detail-content').innerHTML = html;
+}
+
+function triggerPhotoUpload(id) {
+  const input = document.getElementById('photo-input');
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const p = state.players.find(x=>x.id===id);
+      if (p) { p.photo = ev.target.result; saveData(); renderDetail(id); toast('Photo updated'); }
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  };
+  input.click();
+}
+
+function saveNotes(id) {
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.notes = document.getElementById('notes-area').value;
+  saveData(); toast('Notes saved');
+}
+
+// ===================== MODALS =====================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openAddPlayerModal() { 
+  ['inp-num','inp-first','inp-last','inp-run-avg','inp-run-best','inp-arm'].forEach(id=>{
+    document.getElementById(id).value='';
+  });
+  openModal('modal-add'); 
+}
+
+function addPlayer() {
+  const num = parseInt(document.getElementById('inp-num').value)||0;
+  const first = document.getElementById('inp-first').value.trim();
+  const last = document.getElementById('inp-last').value.trim();
+  if (!first) { toast('First name required','err'); return; }
+  const runAvg = parseFloat(document.getElementById('inp-run-avg').value)||null;
+  const runBest = parseFloat(document.getElementById('inp-run-best').value)||null;
+  const armStr = document.getElementById('inp-arm').value;
+  const arm = armStr ? armStr.split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n)) : [];
+  const p = makePlayer({num,first,last,arm,runAvg,runBest,id:'p_'+Date.now()+'_'+Math.random().toString(36).slice(2)});
+  state.players.push(p);
+  saveData(); renderRoster(); closeModal('modal-add'); toast('Player added');
+}
+
+function confirmDeletePlayer() { openModal('modal-confirm'); }
+function deletePlayer() {
+  state.players = state.players.filter(p=>p.id!==currentDetailId);
+  saveData(); closeModal('modal-confirm'); showRoster(); toast('Player deleted');
+}
+
+// Hitting
+function openHittingModal(id) {
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  document.getElementById('eh-hits').value=p.hits;
+  document.getElementById('eh-ab').value=p.ab;
+  document.getElementById('eh-bb').value=p.walks;
+  document.getElementById('eh-hbp').value=p.hbp;
+  document.getElementById('eh-sf').value=p.sf;
+  document.getElementById('eh-hh').value=p.hardHits;
+  document.getElementById('eh-bip').value=p.totalBIP;
+  document.getElementById('eh-k').value=p.ks;
+  document.getElementById('eh-ks').value=p.kSwing;
+  document.getElementById('eh-kc').value=p.kCalled;
+  document.getElementById('eh-gab').value=p.gab;
+  document.getElementById('modal-hitting').dataset.pid = id;
+  openModal('modal-hitting');
+}
+function saveHitting() {
+  const id = document.getElementById('modal-hitting').dataset.pid;
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.hits=parseInt(document.getElementById('eh-hits').value)||0;
+  p.ab=parseInt(document.getElementById('eh-ab').value)||0;
+  p.walks=parseInt(document.getElementById('eh-bb').value)||0;
+  p.hbp=parseInt(document.getElementById('eh-hbp').value)||0;
+  p.sf=parseInt(document.getElementById('eh-sf').value)||0;
+  p.hardHits=parseInt(document.getElementById('eh-hh').value)||0;
+  p.totalBIP=parseInt(document.getElementById('eh-bip').value)||0;
+  p.ks=parseInt(document.getElementById('eh-k').value)||0;
+  p.kSwing=parseInt(document.getElementById('eh-ks').value)||0;
+  p.kCalled=parseInt(document.getElementById('eh-kc').value)||0;
+  p.gab=parseInt(document.getElementById('eh-gab').value)||0;
+  saveData(); closeModal('modal-hitting'); renderDetail(id); toast('Hitting updated');
+}
+
+// Speed
+function openSpeedModal(id) {
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  document.getElementById('es-ravg').value=p.runAvg||'';
+  document.getElementById('es-rbest').value=p.runBest||'';
+  document.getElementById('es-aavg').value=p.armAvg?p.armAvg.toFixed(1):'';
+  document.getElementById('es-amax').value=p.armMax||'';
+  document.getElementById('es-readings').value=(p.armReadings||[]).join(', ');
+  document.getElementById('modal-speed').dataset.pid=id;
+  openModal('modal-speed');
+}
+function saveSpeed() {
+  const id = document.getElementById('modal-speed').dataset.pid;
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.runAvg=parseFloat(document.getElementById('es-ravg').value)||null;
+  p.runBest=parseFloat(document.getElementById('es-rbest').value)||null;
+  const readStr=document.getElementById('es-readings').value;
+  const readings=readStr?readStr.split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n)):[];
+  p.armReadings=readings;
+  const manualAvg=parseFloat(document.getElementById('es-aavg').value)||null;
+  const manualMax=parseFloat(document.getElementById('es-amax').value)||null;
+  p.armAvg=readings.length?armAvg(readings):manualAvg;
+  p.armMax=readings.length?armMax(readings):manualMax;
+  saveData(); closeModal('modal-speed'); renderDetail(id); toast('Speed & Arm updated');
+}
+
+// Defense
+function openDefenseModal(id) {
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  document.getElementById('ed-routine').value=p.routinePlays;
+  document.getElementById('ed-errors').value=p.errors;
+  document.getElementById('ed-total').value=p.totalPlays;
+  document.getElementById('modal-defense').dataset.pid=id;
+  openModal('modal-defense');
+}
+function saveDefense() {
+  const id = document.getElementById('modal-defense').dataset.pid;
+  const p = state.players.find(x=>x.id===id);
+  if (!p) return;
+  p.routinePlays=parseInt(document.getElementById('ed-routine').value)||0;
+  p.errors=parseInt(document.getElementById('ed-errors').value)||0;
+  p.totalPlays=parseInt(document.getElementById('ed-total').value)||0;
+  saveData(); closeModal('modal-defense'); renderDetail(id); toast('Defense updated');
+}
+
+// ===================== SCRIMMAGE =====================
+let scrimBatter = null;
+let scrimAB = { balls:0, strikes:0, fouls:0, complete:false };
+let scrimBIP = null; // 'out','hit','err'
+let scrimField = null;
+let scrimFielder = null;
+let scrimHH = null;
+let scrimGAB = null;
+
+function renderScrimLeft() {
+  const sorted = [...state.players].sort((a,b)=>a.num-b.num);
+  const list = document.getElementById('scrim-player-list');
+  list.innerHTML = '<div class="scrim-left-title">Batters</div>' +
+    sorted.map(p=>`
+      <div class="player-list-item ${scrimBatter===p.id?'active':''}" onclick="selectBatter('${p.id}')">
+        <div class="pli-num">#${p.num}</div>
+        <div class="pli-name">${p.first}<br>${p.last}</div>
+        <div class="pli-ab">${p.ab} AB</div>
+      </div>
+    `).join('');
+}
+
+function selectBatter(id) {
+  scrimBatter = id;
+  resetAB();
+  renderScrimLeft();
+  renderScrimRight();
+}
+
+function resetAB() {
+  scrimAB = {balls:0,strikes:0,fouls:0,complete:false};
+  scrimBIP = null; scrimField = null; scrimFielder = null; scrimHH = null; scrimGAB = null;
+}
+
+function renderScrimRight() {
+  const right = document.getElementById('scrim-right');
+  if (!scrimBatter) { right.innerHTML='<div class="scrim-no-player">Select a batter</div>'; return; }
+  const p = state.players.find(x=>x.id===scrimBatter);
+  if (!p) return;
+
+  const fielderOpts = state.players.sort((a,b)=>a.num-b.num).map(pl=>`<option value="${pl.id}">${pl.first} ${pl.last}</option>`).join('');
+  const fieldPositions = ['Catcher','Pitcher','1st Base','2nd Base','Shortstop','3rd Base','Left Field','Center Field','Right Field'];
+
+  right.innerHTML = `
+    <div class="batter-header">${p.first} ${p.last} <span>#${p.num} · ${p.ab} AB</span></div>
+    
+    <div class="count-display">
+      <div class="count-box"><span class="count-val" id="cnt-b">${scrimAB.balls}</span><span class="count-lbl">Balls</span></div>
+      <div class="count-box"><span class="count-val" id="cnt-s">${scrimAB.strikes}</span><span class="count-lbl">Strikes</span></div>
+      <div class="count-box"><span class="count-val" id="cnt-f">${scrimAB.fouls}</span><span class="count-lbl">Fouls</span></div>
+    </div>
+
+    <div class="pitch-btns">
+      <button class="pitch-btn pb-ball" onclick="pitch('ball')">Ball</button>
+      <button class="pitch-btn pb-called" onclick="pitch('called')">Called ℃K</button>
+      <button class="pitch-btn pb-swing" onclick="pitch('swing')">Swing K</button>
+      <button class="pitch-btn pb-foul" onclick="pitch('foul')">Foul</button>
+      <button class="pitch-btn pb-hbp" onclick="pitch('hbp')">HBP</button>
+      <button class="pitch-btn pb-walk" onclick="pitch('walk')">Walk</button>
+    </div>
+
+    <div class="bip-section">
+      <div class="bip-title">Ball In Play</div>
+      <div class="bip-btns">
+        <button class="bip-btn ${scrimBIP==='out'?'selected-out':''}" onclick="setBIP('out')">OUT</button>
+        <button class="bip-btn ${scrimBIP==='hit'?'selected-hit':''}" onclick="setBIP('hit')">HIT</button>
+        <button class="bip-btn ${scrimBIP==='err'?'selected-err':''}" onclick="setBIP('err')">ERROR</button>
+      </div>
+
+      <div class="bip-title">Hit Location</div>
+      <div class="field-grid">
+        ${fieldPositions.map(pos=>`
+          <button class="field-btn ${scrimField===pos?'selected':''}" onclick="setField('${pos}')">${pos}</button>
+        `).join('')}
+      </div>
+
+      ${(scrimBIP==='out'||scrimBIP==='err')?`
+        <div class="bip-title" style="margin-top:8px">Fielder</div>
+        <select class="fielder-select" id="fielder-sel" onchange="setFielder(this.value)">
+          <option value="">Select fielder...</option>
+          ${fielderOpts}
+        </select>
+      `:'' }
+    </div>
+
+    <div class="toggle-row">
+      <div class="toggle-group">
+        <span class="toggle-lbl">Hard Hit?</span>
+        <div class="toggle-btns">
+          <button class="toggle-btn ${scrimHH===true?'yes-active':''}" onclick="setHH(true)">YES</button>
+          <button class="toggle-btn ${scrimHH===false?'no-active':''}" onclick="setHH(false)">NO</button>
+        </div>
+      </div>
+      <div class="toggle-group">
+        <span class="toggle-lbl">Good AB?</span>
+        <div class="toggle-btns">
+          <button class="toggle-btn ${scrimGAB===true?'yes-active':''}" onclick="setGAB(true)">YES</button>
+          <button class="toggle-btn ${scrimGAB===false?'no-active':''}" onclick="setGAB(false)">NO</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-complete" onclick="completeAB()">Complete At-Bat</button>
+    <button class="btn-undo" onclick="undoLastAB()">↩ Undo Last At-Bat</button>
+
+    <div class="ab-log-title">Recent At-Bats</div>
+    <div class="ab-log" id="ab-log">
+      ${renderABLog()}
+    </div>
+  `;
+
+  if (scrimBIP==='out'||scrimBIP==='err') {
+    const sel = document.getElementById('fielder-sel');
+    if (sel && scrimFielder) sel.value = scrimFielder;
+  }
+}
+
+function renderABLog() {
+  const recent = [...state.abLog].reverse().slice(0,15);
+  return recent.map(ab=>{
+    const p = state.players.find(x=>x.id===ab.pid);
+    const name = p?`${p.first} ${p.last}`:'Unknown';
+    let badge = '';
+    if (ab.result==='hit') badge='<span class="badge badge-green">H</span>';
+    else if (ab.result==='out') badge='<span class="badge badge-amber">OUT</span>';
+    else if (ab.result==='err') badge='<span class="badge badge-red">E</span>';
+    else if (ab.result==='k') badge='<span class="badge badge-red">K</span>';
+    else if (ab.result==='bb') badge='<span class="badge badge-green">BB</span>';
+    else if (ab.result==='hbp') badge='<span class="badge badge-blue">HBP</span>';
+    if (ab.gab) badge+='<span class="badge badge-green">GAB</span>';
+    if (ab.hh) badge+='<span class="badge badge-amber">HH</span>';
+    return `<div class="ab-log-item"><span class="ab-log-name">${name}</span><span class="ab-log-detail">${ab.field||''}</span>${badge}</div>`;
+  }).join('');
+}
+
+function pitch(type) {
+  if (scrimAB.complete) return;
+  if (type==='ball') {
+    scrimAB.balls++;
+    if (scrimAB.balls>=4) { finishAB('bb'); return; }
+  } else if (type==='called') {
+    scrimAB.strikes++;
+    if (scrimAB.strikes>=3) { finishAB('k','called'); return; }
+  } else if (type==='swing') {
+    scrimAB.strikes++;
+    if (scrimAB.strikes>=3) { finishAB('k','swing'); return; }
+  } else if (type==='foul') {
+    scrimAB.fouls++;
+    if (scrimAB.strikes<2) scrimAB.strikes++;
+  } else if (type==='hbp') {
+    finishAB('hbp'); return;
+  } else if (type==='walk') {
+    finishAB('bb'); return;
+  }
+  updateCount();
+}
+
+function updateCount() {
+  const b=document.getElementById('cnt-b');
+  const s=document.getElementById('cnt-s');
+  const f=document.getElementById('cnt-f');
+  if(b)b.textContent=scrimAB.balls;
+  if(s)s.textContent=scrimAB.strikes;
+  if(f)f.textContent=scrimAB.fouls;
+}
+
+function finishAB(result, subtype) {
+  const p = state.players.find(x=>x.id===scrimBatter);
+  if (!p) return;
+  
+  const snapshot = JSON.parse(JSON.stringify(p));
+  let abRecord = { pid: scrimBatter, result, subtype, field: scrimField, hh: false, gab: false, snapshot };
+
+  if (result==='bb') {
+    p.walks++;
+  } else if (result==='hbp') {
+    p.hbp++;
+  } else if (result==='k') {
+    p.ab++; p.ks++;
+    if (subtype==='swing') p.kSwing++;
+    else p.kCalled++;
+  }
+
+  saveData();
+  state.abLog.push(abRecord);
+  saveData();
+  toast(result==='bb'?'Walk!':`${result.toUpperCase()}`);
+  scrimAB.complete = true;
+  // auto reset after K/BB/HBP
+  setTimeout(()=>{ resetAB(); renderScrimLeft(); renderScrimRight(); },1200);
+}
+
+function setBIP(type) { scrimBIP=type; renderScrimRight(); }
+function setField(pos) { scrimField=pos; renderScrimRight(); }
+function setFielder(id) { scrimFielder=id; }
+function setHH(val) { scrimHH=val; renderScrimRight(); }
+function setGAB(val) { scrimGAB=val; renderScrimRight(); }
+
+function completeAB() {
+  if (!scrimBatter || !scrimBIP) { toast('Select Out / Hit / Error','err'); return; }
+  const p = state.players.find(x=>x.id===scrimBatter);
+  if (!p) return;
+
+  const snapshot = JSON.parse(JSON.stringify(p));
+  let fielderSnapshot = null;
+  
+  p.ab++;
+  p.totalBIP++;
+  if (scrimHH===true) p.hardHits++;
+  if (scrimGAB===true) p.gab++;
+
+  let result = scrimBIP;
+
+  if (scrimBIP==='hit') {
+    p.hits++;
+  } else if (scrimBIP==='out'||scrimBIP==='err') {
+    if (scrimFielder) {
+      const f = state.players.find(x=>x.id===scrimFielder);
+      if (f) {
+        fielderSnapshot = JSON.parse(JSON.stringify(f));
+        f.totalPlays++;
+        if (scrimBIP==='err') f.errors++;
+        else f.routinePlays++;
+      }
+    }
+  }
+
+  const abRecord = {
+    pid: scrimBatter,
+    result,
+    field: scrimField,
+    fielder: scrimFielder,
+    hh: scrimHH===true,
+    gab: scrimGAB===true,
+    snapshot,
+    fielderSnapshot,
+    fielderPid: scrimFielder,
+  };
+
+  state.abLog.push(abRecord);
+  saveData();
+  toast(scrimBIP==='hit'?'Hit! ✅':scrimBIP==='out'?'Out':'Error');
+  resetAB();
+  renderScrimLeft();
+  renderScrimRight();
+}
+
+function undoLastAB() {
+  if (!state.abLog.length) { toast('Nothing to undo','err'); return; }
+  const last = state.abLog.pop();
+  const p = state.players.find(x=>x.id===last.pid);
+  if (p && last.snapshot) Object.assign(p, last.snapshot);
+  if (last.fielderPid && last.fielderSnapshot) {
+    const f = state.players.find(x=>x.id===last.fielderPid);
+    if (f) Object.assign(f, last.fielderSnapshot);
+  }
+  saveData();
+  renderScrimLeft();
+  renderScrimRight();
+  toast('Last AB undone');
+}
+
+// ===================== TOAST =====================
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type==='err'?'err':'';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show','err'),2200);
+}
+
+// ===================== INIT =====================
+document.querySelectorAll('.modal-overlay').forEach(m=>{
+  m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('open'); });
+});
+renderRoster();
+</script>
+</body>
+</html>
