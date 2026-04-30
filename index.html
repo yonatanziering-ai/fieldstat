@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,6 +31,47 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); overflow: hidden; }
+
+  /* PASSWORD SCREEN */
+  #pw-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  #pw-screen.hidden { display: none; }
+  .pw-logo { font-family: var(--heading); font-size: 36px; font-weight: 700; color: var(--green-accent); letter-spacing: 4px; margin-bottom: 6px; }
+  .pw-logo span { color: var(--text-muted); font-weight: 400; }
+  .pw-sub { font-size: 13px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 40px; }
+  .pw-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--green);
+    border-radius: 10px;
+    padding: 28px 24px;
+    width: 100%; max-width: 340px;
+  }
+  .pw-label { font-family: var(--heading); font-size: 12px; font-weight: 600; letter-spacing: 2px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px; display: block; }
+  .pw-input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 16px;
+    padding: 12px 14px; border-radius: 6px; margin-bottom: 14px;
+    transition: border-color 0.2s; letter-spacing: 2px;
+  }
+  .pw-input:focus { outline: none; border-color: var(--green); }
+  .pw-input.shake { animation: shake 0.4s; border-color: var(--red); }
+  .pw-btn {
+    width: 100%; font-family: var(--heading); font-size: 14px; font-weight: 700;
+    letter-spacing: 2px; padding: 13px; background: var(--green);
+    color: #fff; border: none; border-radius: 6px; cursor: pointer;
+    text-transform: uppercase; transition: background 0.2s;
+  }
+  .pw-btn:hover { background: var(--green-light); }
+  .pw-error { font-size: 12px; color: #f87171; text-align: center; margin-top: 10px; min-height: 16px; font-family: var(--mono); }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)}
+  }
   
   /* HEADER */
   #header {
@@ -397,6 +439,18 @@
 </style>
 </head>
 <body>
+
+<!-- PASSWORD SCREEN -->
+<div id="pw-screen">
+  <div class="pw-logo">FIELD<span>STAT</span></div>
+  <div class="pw-sub">Team Access Required</div>
+  <div class="pw-box">
+    <label class="pw-label">Password</label>
+    <input class="pw-input" id="pw-input" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')checkPW()">
+    <button class="pw-btn" onclick="checkPW()">Enter FieldStat</button>
+    <div class="pw-error" id="pw-error"></div>
+  </div>
+</div>
 
 <div id="header">
   <div class="logo">FIELD<span>STAT</span></div>
@@ -1188,11 +1242,38 @@ function toast(msg, type) {
   setTimeout(()=>t.classList.remove('show','err'),2200);
 }
 
+// ===================== PASSWORD =====================
+const PW = '12UNTletsgo';
+function checkPW() {
+  const val = document.getElementById('pw-input').value;
+  if (val === PW) {
+    localStorage.setItem('fieldstat_auth', PW);
+    document.getElementById('pw-screen').classList.add('hidden');
+    initApp();
+  } else {
+    const inp = document.getElementById('pw-input');
+    const err = document.getElementById('pw-error');
+    err.textContent = 'Incorrect password. Try again.';
+    inp.classList.add('shake');
+    inp.value = '';
+    setTimeout(()=>inp.classList.remove('shake'), 500);
+  }
+}
+
+function initApp() {
+  document.querySelectorAll('.modal-overlay').forEach(m=>{
+    m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('open'); });
+  });
+  renderRoster();
+}
+
 // ===================== INIT =====================
-document.querySelectorAll('.modal-overlay').forEach(m=>{
-  m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('open'); });
-});
-renderRoster();
+if (localStorage.getItem('fieldstat_auth') === PW) {
+  document.getElementById('pw-screen').classList.add('hidden');
+  initApp();
+} else {
+  setTimeout(()=>document.getElementById('pw-input').focus(), 100);
+}
 </script>
 </body>
 </html>
